@@ -129,8 +129,13 @@ test('validate reports errors', async () => {
     const p = join(dir, 'heatwise.json');
     writeFileSync(p, JSON.stringify({ version: 1, home: { latitude: 999, longitude: 0 }, household: [] }), 'utf8');
     const r = await run(['validate', '--config', p]);
-    assert.equal(r.code, 1);
+    assert.equal(r.code, 3);
     assert.ok(r.out.includes('error: home.latitude'));
+    const badJson = join(dir, 'bad.json');
+    writeFileSync(badJson, '{oops', 'utf8');
+    const p3 = await run(['plan', '--config', badJson]);
+    assert.equal(p3.code, 3);
+    assert.ok(p3.err.includes('not valid JSON'));
   });
 });
 

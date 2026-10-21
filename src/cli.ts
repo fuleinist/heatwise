@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { loadConfig, templateConfig, validateConfig } from './config.js';
+import { loadConfig, templateConfig, validateConfig, ConfigError } from './config.js';
 import type { HeatwiseConfig, LoadedConfig } from './config.js';
 import { buildHeatReport } from './heat.js';
 import type { HeatReport } from './heat.js';
@@ -261,7 +261,7 @@ function cmdValidate(opts: Options): number {
     for (const e of errors) console.log(`error: ${e}`);
     if (errors.length === 0) console.log(`OK: ${warnings.length} warning(s).`);
   }
-  return errors.length === 0 ? 0 : 1;
+  return errors.length === 0 ? 0 : 3;
 }
 
 async function cmdFetch(opts: Options): Promise<number> {
@@ -449,6 +449,10 @@ export async function main(argv: string[]): Promise<number> {
         return 2;
     }
   } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(`heatwise: ${err.message}`);
+      return 3;
+    }
     console.error(`heatwise: ${(err as Error).message}`);
     return 1;
   }

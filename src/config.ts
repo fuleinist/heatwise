@@ -33,6 +33,8 @@ export interface ValidationResult {
   warnings: string[];
 }
 
+export class ConfigError extends Error {}
+
 export const DEFAULTS = {
   dayTempC: 32,
   nightTempC: 20,
@@ -273,17 +275,17 @@ export function loadConfig(path: string): LoadedConfig {
   try {
     text = readFileSync(path, 'utf8');
   } catch {
-    throw new Error(`cannot read config: ${path}`);
+    throw new ConfigError(`cannot read config: ${path}`);
   }
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch (err) {
-    throw new Error(`config is not valid JSON: ${(err as Error).message}`);
+    throw new ConfigError(`config is not valid JSON: ${(err as Error).message}`);
   }
   const { errors, warnings } = validateConfig(raw);
   if (errors.length) {
-    throw new Error(`config has ${errors.length} error(s):\n- ${errors.join('\n- ')}`);
+    throw new ConfigError(`config has ${errors.length} error(s):\n- ${errors.join('\n- ')}`);
   }
   return { config: normalizeConfig(raw as Record<string, unknown>), warnings };
 }
