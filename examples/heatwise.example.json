@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "dataDir": "data",
+  "home": { "name": "Home", "latitude": -33.73, "longitude": 151.05 },
+  "household": [
+    { "id": "sam", "name": "Sam", "age": 41 },
+    { "id": "june", "name": "June", "age": 78, "flags": ["elderly"] },
+    { "id": "mila", "name": "Mila", "age": 1, "flags": ["infant"] }
+  ],
+  "contacts": [
+    { "id": "ted", "name": "Ted", "relationship": "neighbour", "flags": ["elderly", "lives-alone"] }
+  ],
+  "pets": ["Biscuit"],
+  "thresholds": { "dayTempC": 32, "nightTempC": 20 },
+  "plan": { "days": 7, "checkInWindows": ["09:00", "19:00"] },
+  "notify": { "server": "https://ntfy.sh", "topic": "" }
+}
