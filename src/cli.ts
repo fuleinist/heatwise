@@ -18,7 +18,8 @@ import {
   nextCheckInId,
 } from './checkins.js';
 import type { CheckInEntry } from './checkins.js';
-import { renderPlanText, renderRiskText } from './report.js';
+import { buildBlackoutPlan, loadCoolingCentres } from './blackout.js';
+import { renderBlackoutText, renderPlanText, renderRiskText } from './report.js';
 import { renderPlanHtml, renderPlanMarkdown, renderRiskCsv } from './export.js';
 import { buildNotifyMessage, sendNotify } from './notify.js';
 import { runDemo } from './demo.js';
@@ -38,6 +39,7 @@ Commands:
   fetch      Download the Open-Meteo forecast into the cache
   risk       Show the day-by-day heat risk table
   plan       Show the day-by-day action plan
+  blackout   Plan cooling when the power is out
   check      Log a check-in, or list the log (--list, --due)
   export     Write the plan as Markdown, HTML, or CSV
   notify     Send an ntfy reminder for today
@@ -50,6 +52,9 @@ Options:
   --force           Refetch, or overwrite files
   --now <ISO>       Treat this time as "now"
   --days <n>        Days to plan (1-14)
+  --indoor <C>      Indoor temperature reading (default 28)
+  --hours <n>       Hours to cover (1-12, default 6)
+  --centres <file>  Cooling centres JSON file
   --date <date>     Day for a check-in (YYYY-MM-DD)
   --format <fmt>    Export format: md, html, csv
   --out <file>      Output file for export
@@ -70,6 +75,9 @@ interface Options {
   force: boolean;
   now?: string;
   days?: number;
+  indoor?: number;
+  hours?: number;
+  centres?: string;
   date?: string;
   format?: string;
   out?: string;
@@ -98,7 +106,21 @@ function parseArgs(argv: string[]): { command: string | null; opts: Options; err
   };
   const errors: string[] = [];
   let command: string | null = null;
-  const takesValue = new Set(['config', 'now', 'days', 'date', 'format', 'out', 'contact', 'status', 'time', 'note']);
+  const takesValue = new Set([
+    'config',
+    'now',
+    'days',
+    'indoor',
+    'hours',
+    'centres',
+    'date',
+    'format',
+    'out',
+    'contact',
+    'status',
+    'time',
+    'note',
+  ]);
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -159,6 +181,27 @@ function parseArgs(argv: string[]): { command: string | null; opts: Options; err
             else opts.days = n;
             break;
           }
+          case 'indoor': {
+            const n = Number(value);
+            if (value.trim() === '' || !Number.isFinite(n) || n < 10 || n > 50) {
+              errors.push('--indoor must be a number from 10 to 50');
+            } else {
+              opts.indoor = n;
+            }
+            break;
+          }
+          case 'hours': {
+            const n = Number(value);
+            if (!Number.isInteger(n) || n < 1 || n > 12) {
+              errors.push('--hours must be an integer from 1 to 12');
+            } else {
+              opts.hours = n;
+            }
+            break;
+          }
+          case 'centres':
+            opts.centres = value;
+            break;
           case 'date':
             if (!isDate(value)) errors.push('--date must be YYYY-MM-DD');
             else opts.date = value;
@@ -288,6 +331,36 @@ async function cmdPlan(opts: Options): Promise<number> {
   const ctx = await context(opts);
   if (opts.json) console.log(JSON.stringify(ctx.plan, null, 2));
   else console.log(renderPlanText(ctx.plan, { name: homeName(ctx.loaded.config) }));
+  return 0;
+}
+
+async function cmdBlackout(opts: Options): Promise<number> {
+  const ctx = await context(opts);
+  const level = ctx.report.days.find((d) => d.date === ctx.report.today)?.level ?? null;
+  const configCentres = ctx.loaded.config.blackout?.centresFile;
+  const defaultCentres = join(ctx.loaded.config.dataDir, 'cooling-centres.json');
+  const centresPath = opts.centres ?? configCentres ?? defaultCentres;
+
+  let centres = null;
+  if (opts.centres !== undefined) {
+    centres = loadCoolingCentres(centresPath).centres;
+  } else if (existsSync(centresPath)) {
+    centres = loadCoolingCentres(centresPath).centres;
+  }
+
+  const plan = buildBlackoutPlan(ctx.cache.forecast, {
+    now: ctx.now,
+    indoorC: opts.indoor ?? ctx.loaded.config.blackout?.indoorTempC,
+    hours: opts.hours,
+    level,
+    dayTempC: ctx.loaded.config.thresholds.dayTempC,
+    coolRoom: ctx.loaded.config.blackout?.coolRoom,
+    centres,
+    centresPath,
+  });
+
+  if (opts.json) console.log(JSON.stringify(plan, null, 2));
+  else console.log(renderBlackoutText(plan, { name: homeName(ctx.loaded.config) }));
   return 0;
 }
 
@@ -435,6 +508,8 @@ export async function main(argv: string[]): Promise<number> {
         return await cmdRisk(opts);
       case 'plan':
         return await cmdPlan(opts);
+      case 'blackout':
+        return await cmdBlackout(opts);
       case 'check':
         return await cmdCheck(opts);
       case 'export':

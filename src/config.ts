@@ -16,6 +16,12 @@ export interface ContactConfig extends PersonConfig {
   phone?: string;
 }
 
+export interface BlackoutConfig {
+  coolRoom?: string;
+  indoorTempC?: number;
+  centresFile?: string;
+}
+
 export interface HeatwiseConfig {
   version: number;
   dataDir: string;
@@ -26,6 +32,7 @@ export interface HeatwiseConfig {
   thresholds: { dayTempC: number; nightTempC: number };
   plan: { days: number; checkInWindows: [string, string] };
   notify: { server: string; topic: string };
+  blackout?: BlackoutConfig;
 }
 
 export interface ValidationResult {
@@ -225,6 +232,27 @@ export function validateConfig(raw: unknown): ValidationResult {
     }
   }
 
+  const blackout = raw.blackout;
+  if (blackout !== undefined) {
+    if (!isObject(blackout)) {
+      errors.push('blackout must be an object');
+    } else {
+      if (
+        blackout.coolRoom !== undefined &&
+        (typeof blackout.coolRoom !== 'string' || blackout.coolRoom.trim() === '')
+      ) {
+        errors.push('blackout.coolRoom must be a non-empty string');
+      }
+      checkRange(blackout.indoorTempC, 10, 50, 'blackout.indoorTempC', errors);
+      if (
+        blackout.centresFile !== undefined &&
+        (typeof blackout.centresFile !== 'string' || blackout.centresFile.trim() === '')
+      ) {
+        errors.push('blackout.centresFile must be a non-empty string');
+      }
+    }
+  }
+
   return { errors, warnings };
 }
 
@@ -233,6 +261,22 @@ export function normalizeConfig(raw: Record<string, unknown>): HeatwiseConfig {
   const th = (isObject(raw.thresholds) ? raw.thresholds : {}) as Record<string, unknown>;
   const plan = (isObject(raw.plan) ? raw.plan : {}) as Record<string, unknown>;
   const notify = (isObject(raw.notify) ? raw.notify : {}) as Record<string, unknown>;
+  const blackoutRaw = (isObject(raw.blackout) ? raw.blackout : {}) as Record<string, unknown>;
+  const blackout: BlackoutConfig = {};
+  if (typeof blackoutRaw.coolRoom === 'string' && blackoutRaw.coolRoom.trim() !== '') {
+    blackout.coolRoom = blackoutRaw.coolRoom;
+  }
+  if (
+    typeof blackoutRaw.indoorTempC === 'number' &&
+    Number.isFinite(blackoutRaw.indoorTempC) &&
+    blackoutRaw.indoorTempC >= 10 &&
+    blackoutRaw.indoorTempC <= 50
+  ) {
+    blackout.indoorTempC = blackoutRaw.indoorTempC;
+  }
+  if (typeof blackoutRaw.centresFile === 'string' && blackoutRaw.centresFile.trim() !== '') {
+    blackout.centresFile = blackoutRaw.centresFile;
+  }
   const windows =
     Array.isArray(plan.checkInWindows) && plan.checkInWindows.length === 2
       ? ([String(plan.checkInWindows[0]), String(plan.checkInWindows[1])] as [string, string])
@@ -262,6 +306,7 @@ export function normalizeConfig(raw: Record<string, unknown>): HeatwiseConfig {
       server: typeof notify.server === 'string' ? notify.server : DEFAULTS.notifyServer,
       topic: typeof notify.topic === 'string' ? notify.topic : '',
     },
+    blackout,
   };
 }
 

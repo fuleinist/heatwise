@@ -111,6 +111,11 @@ The `*` marks today. Uses the cache. Run `fetch` first.
 Shows the action plan for the next days (default 7).
 Use `--days <n>` (1-14) to change the length.
 
+### blackout
+
+Plans cooling during a heatwave power cut using the cached hourly forecast.
+See [Blackout mode](#blackout-mode) below for options and the cooling centres file.
+
 ### check
 
 Records a check-in, or lists the log.
@@ -159,6 +164,64 @@ Runs fully offline with a bundled heatwave scenario.
 ```sh
 node dist/src/cli.js demo
 ```
+
+## Blackout mode
+
+When the power goes out during a heatwave, `heatwise blackout` uses the cached hourly forecast to decide when to keep the house shut and when to open up for cross-ventilation.
+
+```sh
+node dist/src/cli.js blackout --offline
+node dist/src/cli.js blackout --offline --indoor 29 --hours 8
+node dist/src/cli.js blackout --offline --centres examples/cooling-centres.example.json
+node dist/src/cli.js blackout --offline --json
+```
+
+Options:
+
+- `--indoor <C>` — current indoor temperature reading (10–50, default 28 °C, or `blackout.indoorTempC` in config).
+- `--hours <n>` — forecast hours to cover (1–12, default 6).
+- `--centres <file>` — path to a cooling centres JSON file. Defaults to `blackout.centresFile` in config, then `data/cooling-centres.json`. An explicit `--centres` path must exist and be valid; a missing default file is fine.
+
+Example output:
+
+```
+Blackout cooling plan — Home (Australia/Sydney)
+Now 18:00. Window 6 hours to 00:00. Indoor 28 °C.
+Keep the house shut until 22:00.
+
+  18:00–22:00  shut       27–31.2 °C  Close windows, blinds and curtains. Stay in the coolest room.
+  22:00–00:00  ventilate  24–25.4 °C  Open windows and doors. Pull cool air through.
+
+Actions:
+  - 18:00–22:00: Close windows, blinds and curtains. Stay in the coolest room.
+  - 22:00–00:00: Open windows and doors. Pull cool air through.
+  - If the room stays above 32 °C, go to Parramatta Library (Phive) (15.1 km away).
+
+Cooling centre: Parramatta Library (Phive) (15.1 km away), 5 Parramatta Square, Parramatta NSW 2150.
+```
+
+Cooling centres file format (`version: 1`):
+
+```json
+{
+  "version": 1,
+  "source": "Local council cool centres list",
+  "updated": "2025-10-21",
+  "centres": [
+    {
+      "id": "parramatta-library",
+      "name": "Parramatta Library (Phive)",
+      "address": "5 Parramatta Square, Parramatta NSW 2150",
+      "latitude": -33.8159855,
+      "longitude": 151.0042487
+    }
+  ]
+}
+```
+
+Required fields per centre: `id` (unique non-empty string), `name`, `latitude` (-90..90), and `longitude` (-180..180). Optional string fields: `address`, `phone`, `hours`, `source`.
+
+Source note: the sample list in `examples/cooling-centres.example.json` is drawn from the WentWest Western Sydney Cool Centres list (dated 21 October 2025), with coordinates from OpenStreetMap Nominatim (ODbL).
 
 ## How the model works
 

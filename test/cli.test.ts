@@ -74,6 +74,7 @@ test('help and version', async () => {
   const help = await run(['-h']);
   assert.equal(help.code, 0);
   assert.ok(help.out.includes('Usage: heatwise'));
+  assert.ok(help.out.includes('blackout'));
   const version = await run(['-v']);
   assert.equal(version.code, 0);
   assert.ok(version.out.includes('heatwise 0.1.0'));
@@ -309,4 +310,82 @@ test('demo runs offline and writes HTML', async () => {
     process.chdir(cwd);
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('blackout prints JSON with blocks and text output', async () => {
+  await withTempDir(async (dir) => {
+    const p = makeConfig(dir);
+    seedCache(dir);
+    const j = await run([
+      'blackout',
+      '--config',
+      p,
+      '--offline',
+      '--now',
+      '2026-01-12T18:00:00+11:00',
+      '--json',
+    ]);
+    assert.equal(j.code, 0);
+    const parsed = JSON.parse(j.out);
+    assert.ok(Array.isArray(parsed.blocks));
+    assert.equal(parsed.blocks.length, 2);
+    assert.equal(parsed.blocks[0].action, 'shut');
+    assert.equal(parsed.blocks[1].action, 'ventilate');
+
+    const text = await run([
+      'blackout',
+      '--config',
+      p,
+      '--offline',
+      '--now',
+      '2026-01-12T18:00:00+11:00',
+    ]);
+    assert.equal(text.code, 0);
+    assert.ok(text.out.includes('Blackout cooling plan'));
+    assert.ok(text.out.includes('Cooling centre: none loaded.'));
+  });
+});
+
+test('blackout validates options and centres file', async () => {
+  const badHours = await run(['blackout', '--hours', '99']);
+  assert.equal(badHours.code, 2);
+  assert.ok(badHours.err.includes('--hours'));
+
+  const badIndoor = await run(['blackout', '--indoor', '99']);
+  assert.equal(badIndoor.code, 2);
+  assert.ok(badIndoor.err.includes('--indoor'));
+
+  await withTempDir(async (dir) => {
+    const p = makeConfig(dir);
+    seedCache(dir);
+    const missing = await run([
+      'blackout',
+      '--config',
+      p,
+      '--offline',
+      '--now',
+      '2026-01-12T18:00:00+11:00',
+      '--centres',
+      join(dir, 'missing-centres.json'),
+    ]);
+    assert.equal(missing.code, 1);
+    assert.ok(missing.err.includes('cannot read cooling centres file'));
+
+    const withCentres = await run([
+      'blackout',
+      '--config',
+      p,
+      '--offline',
+      '--now',
+      '2026-01-12T18:00:00+11:00',
+      '--centres',
+      join(process.cwd(), 'examples', 'cooling-centres.example.json'),
+      '--json',
+    ]);
+    assert.equal(withCentres.code, 0);
+    const parsed = JSON.parse(withCentres.out);
+    assert.ok(parsed.coolingCentre);
+    assert.equal(typeof parsed.coolingCentre.name, 'string');
+    assert.equal(typeof parsed.coolingCentre.distanceKm, 'number');
+  });
 });

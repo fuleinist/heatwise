@@ -1,5 +1,6 @@
 // Text renderers for the console.
 
+import type { BlackoutPlan } from './blackout.js';
 import type { HeatReport } from './heat.js';
 import type { DayPlan, Plan, PlanPhase } from './plan.js';
 
@@ -72,4 +73,40 @@ export function renderPlanText(plan: Plan, opts: RenderOptions = {}): string {
 
 export function dayLine(day: DayPlan): string {
   return `${day.date} — ${day.headline}`;
+}
+
+export function renderBlackoutText(plan: BlackoutPlan, opts: RenderOptions = {}): string {
+  const lines: string[] = [];
+  lines.push(`Blackout cooling plan — ${opts.name ?? 'Home'} (${plan.home.timezone})`);
+  const hourWord = plan.hours === 1 ? 'hour' : 'hours';
+  lines.push(
+    `Now ${plan.now}. Window ${plan.hours} ${hourWord} to ${plan.end}. Indoor ${plan.indoorC} °C.`,
+  );
+  lines.push(plan.headline);
+  lines.push('');
+  for (const b of plan.blocks) {
+    const action = b.action.padEnd(9);
+    lines.push(`  ${b.from}–${b.to}  ${action}  ${b.minC}–${b.maxC} °C  ${b.text}`);
+  }
+  lines.push('');
+  lines.push('Actions:');
+  for (const a of plan.actions) {
+    lines.push(`  - ${a}`);
+  }
+  lines.push('');
+  if (plan.coolingCentre) {
+    const c = plan.coolingCentre;
+    const addr = c.address ? `, ${c.address}` : '';
+    lines.push(`Cooling centre: ${c.name} (${c.distanceKm} km away)${addr}.`);
+  } else {
+    lines.push('Cooling centre: none loaded.');
+  }
+  if (plan.assumptions.length) {
+    lines.push('');
+    lines.push('Notes:');
+    for (const note of plan.assumptions) {
+      lines.push(`  - ${note}`);
+    }
+  }
+  return lines.join('\n');
 }
