@@ -265,3 +265,47 @@ test('loadConfig reports validation errors', () => {
     assert.throws(() => loadConfig(path), /error\(s\)/);
   });
 });
+
+test('blackout config validates and normalizes', () => {
+  const raw = {
+    ...base(),
+    blackout: {
+      coolRoom: 'Back bedroom',
+      indoorTempC: 27,
+      centresFile: 'data/cooling-centres.json',
+    },
+  };
+  const { errors, warnings } = validateConfig(raw);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(warnings, []);
+
+  const cfg = normalizeConfig(raw);
+  assert.deepEqual(cfg.blackout, {
+    coolRoom: 'Back bedroom',
+    indoorTempC: 27,
+    centresFile: 'data/cooling-centres.json',
+  });
+});
+
+test('bad blackout config fields report errors', () => {
+  assert.match(
+    validateConfig({ ...base(), blackout: 'nope' }).errors.join(' '),
+    /blackout must be an object/,
+  );
+  assert.match(
+    validateConfig({ ...base(), blackout: { indoorTempC: 5 } }).errors.join(' '),
+    /blackout\.indoorTempC/,
+  );
+  assert.match(
+    validateConfig({ ...base(), blackout: { indoorTempC: 60 } }).errors.join(' '),
+    /blackout\.indoorTempC/,
+  );
+  assert.match(
+    validateConfig({ ...base(), blackout: { coolRoom: '  ' } }).errors.join(' '),
+    /blackout\.coolRoom/,
+  );
+  assert.match(
+    validateConfig({ ...base(), blackout: { centresFile: '' } }).errors.join(' '),
+    /blackout\.centresFile/,
+  );
+});

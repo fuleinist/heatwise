@@ -100,6 +100,7 @@ Windows come from config (`plan.checkInWindows`).
 - `heatwise fetch` — download the forecast into the cache.
 - `heatwise risk` — show the day-by-day risk table.
 - `heatwise plan` — show the day-by-day plan. Include check-ins due.
+- `heatwise blackout` — plan cooling when the power is out.
 - `heatwise check` — record a check-in, or list the log and due list.
 - `heatwise export` — write the plan as Markdown, HTML, or CSV.
 - `heatwise notify` — send ntfy reminders for today.
@@ -122,9 +123,37 @@ Options: `--config <file>` (default heatwise.json), `--json`, `--offline`,
 - `thresholds`: `dayTempC` (20–50, default 32), `nightTempC` (10–35, default 20).
 - `plan`: `days` (1–14, default 7), `checkInWindows`: two "HH:MM" strings.
 - `notify`: `server`, `topic`.
+- `blackout` (optional): `coolRoom` (non-empty string), `indoorTempC` (10–50), `centresFile` (non-empty string).
 
 Flag vocabulary: `elderly`, `infant`, `pregnant`, `chronic`, `medication`,
 `mobility`, `outdoor-work`, `lives-alone`.
+
+## Blackout mode
+
+Grid-down cooling guidance for a heatwave power cut (`heatwise blackout`).
+
+Rule:
+
+- Window starts at the local hour of `now` (floored to `HH:00`) and selects up to `hours` hourly forecast entries (1–12, default 6).
+- Indoor temperature defaults to `28 °C` (`--indoor`, else `blackout.indoorTempC`, else `28`).
+- Per hour: `ventilate` when `temperature_2m <= indoorC - 2` (`VENTILATE_MARGIN_C = 2`), else `shut`.
+- Adjacent hours with the same action merge into one block (`from`, `to` wrapped at midnight, `minC`, `maxC`, `text`).
+- Actions list at most the first two blocks plus one cool-space fallback line keyed to `thresholds.dayTempC` (default 32 °C), naming the nearest cooling centre when loaded.
+- The plan compares forecast air temperature against the indoor reading; it does not model the home.
+
+Config keys (`blackout` object in `heatwise.json`, all optional):
+
+- `coolRoom`: non-empty string (defaults to `"the coolest room"`).
+- `indoorTempC`: finite number from 10 to 50.
+- `centresFile`: non-empty string path to a cooling centres JSON file.
+
+Cooling centres file (`version: 1`):
+
+- Resolution order: `--centres <file>` (must exist and be valid; exit 1 on failure), then `blackout.centresFile`, then `<dataDir>/cooling-centres.json` (missing file allowed).
+- Schema: `{ version: 1, source?, updated?, centres: [{ id, name, latitude, longitude, address?, phone?, hours?, source? }] }`.
+- `id` and `name` must be non-empty strings, `id` must be unique, `latitude` in -90..90, `longitude` in -180..180, optional fields must be strings.
+- Nearest centre uses great-circle haversine distance (Earth radius 6371 km) rounded to 1 decimal place.
+- Sample file: `examples/cooling-centres.example.json`.
 
 ## Data files
 

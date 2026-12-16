@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "source": "WentWest Western Sydney Cool Centres, list dated 21 October 2025; coordinates from OpenStreetMap Nominatim (ODbL)",
+  "updated": "2025-10-21",
+  "centres": [
+    { "id": "blacktown-aquatic-centre", "name": "Blacktown Aquatic Centre", "address": "4 Boyd Street, Blacktown NSW 2148", "latitude": -33.771795, "longitude": 150.9179302 },
+    { "id": "blacktown-showground", "name": "Blacktown Showground Precinct Water Play Park", "address": "Blacktown Showground, NSW 2148", "latitude": -33.7653978, "longitude": 150.9000507 },
+    { "id": "minchinbury-neighbourhood-centre", "name": "Minchinbury Neighbourhood Centre", "address": "46 Minchin Drive, Minchinbury NSW 2770", "latitude": -33.7874078, "longitude": 150.833142 },
+    { "id": "parramatta-aquatic-centre", "name": "Parramatta Aquatic Centre", "address": "7A Park Parade, Parramatta NSW 2150", "latitude": -33.8148374, "longitude": 150.9950927 },
+    { "id": "parramatta-library", "name": "Parramatta Library (Phive)", "address": "5 Parramatta Square, Parramatta NSW 2150", "latitude": -33.8159855, "longitude": 151.0042487 }
+  ]
+}
